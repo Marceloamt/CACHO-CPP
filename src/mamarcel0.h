@@ -1,130 +1,145 @@
 #ifndef MAMARCEL0_H
 #define MAMARCEL0_H
 
-#include <vector>
-#include <string>
 #include <map>
-#include <algorithm>
+#include <string>
+#include <vector>
+#include "Actuacion.h"
 #include "Jugador.h"
 #include "Marcador.h"
-#include "Actuacion.h"
 
 class MAMARCEL0 : public Jugador {
 private:
     std::string nombreEstudiante;
-    int valorChica(const std::string& juego) const {
-        if (juego.find("balas") != std::string::npos) return 1;
-        if (juego.find("tontos") != std::string::npos) return 2;
-        if (juego.find("trenes") != std::string::npos) return 3;
-        if (juego.find("cuadras") != std::string::npos) return 4;
-        if (juego.find("quinas") != std::string::npos) return 5;
-        if (juego.find("senas") != std::string::npos) return 6;
+
+    // Quita " (de la 1ra mano)" si existe para comparar el nombre limpio
+    std::string limpiarNombre(std::string juego) const {
+        size_t pos = juego.find(" (de la 1ra mano)");
+        if (pos != std::string::npos) {
+            juego = juego.substr(0, pos);
+        }
+        return juego;
+    }
+
+    // Devuelve 1..6 si es una chica, o 0 si es jugada mayor
+    int dadoDeChica(const std::string& juego) const {
+        if (juego == "balas")   return 1;
+        if (juego == "tontos")  return 2;
+        if (juego == "trenes")  return 3;
+        if (juego == "cuadras") return 4;
+        if (juego == "quinas")  return 5;
+        if (juego == "senas")   return 6;
         return 0;
     }
 
-    bool puedeGanarBonoChicas(const Marcador& m) const {
-        if (m.bonoChicas) return false; 
-        const std::vector<std::pair<std::string, int>> chicas = {
-            {"balas", 3}, {"tontos", 6}, {"trenes", 9},
-            {"cuadras", 12}, {"quinas", 15}, {"senas", 18}
+    // Revisa si aún podemos conseguir >= 3 dados en todas las chicas (+40 pts)
+    bool bonoChicasVivo(const Marcador& m) const {
+        if (m.bonoChicas) return false;
+        const std::vector<std::string> chicas = {
+            "balas", "tontos", "trenes", "cuadras", "quinas", "senas"
         };
-        for (const auto& par : chicas) {
-            auto it = m.puntajes.find(par.first);
-            if (it != m.puntajes.end() && it->second != -1 && it->second < par.second) {
+        for (int i = 0; i < 6; ++i) {
+            int pts = m.puntajes.at(chicas[i]);
+            int minimo = (i + 1) * 3; // 3, 6, 9, 12, 15, 18
+            if (pts != -1 && pts < minimo) {
                 return false;
             }
         }
         return true;
     }
 
-    int evaluarAnotacion(const Anotacion& anot, const Marcador& /*m*/, bool bonoActivo) const {
-        if (anot.puntos <= 0) return anot.puntos; 
-        int puntajeVirtual = anot.puntos;
-        int valDado = valorChica(anot.juego);
-        if (valDado > 0) {
-            int minimoBono = valDado * 3;
-            if (bonoActivo) {
-                if (anot.puntos >= minimoBono) {
-                    puntajeVirtual += 22;
-                    if (valDado <= 3) puntajeVirtual += 6;
-                } else {
-                    puntajeVirtual -= 25;
-                }
+    // Calcula qué tan conveniente es una anotación
+    int puntuarJugada(const Anotacion& anot, bool bonoActivo) const {
+        if (anot.puntos <= 0) return anot.puntos; // 0 (tachar) o -1
+
+        std::string juego = limpiarNombre(anot.juego);
+        int dado = dadoDeChica(juego);
+        int valor = anot.puntos;
+
+        if (dado > 0 && bonoActivo) {
+            if (anot.puntos >= dado * 3) {
+                valor += 25; // Premia asegurar 3 o 4 dados para el Bono (+40)
+            } else {
+                valor -= 25; // Evita anotar 1 o 2 dados y perder el Bono
             }
-        } else {
-            if (anot.juego.find("grande") != std::string::npos) {
-                puntajeVirtual += 10;
+        } else if (juego == "grande" || juego == "grande2") {
+            valor += 10; // Prioriza asegurar Grandes (50 pts + Alalay)
+        }
+        return valor;
+    }
+
+    // Elige qué dados relanzar conservando los que más se repiten (y su opuesto 7 - d)
+    int elegirLanzamiento(const std::vector<Actuacion>& opciones,
+                          const std::vector<int>& dados,
+                          const Marcador& m,
+                          bool bonoActivo) const {
+        const std::string chicas[7] = {"", "balas", "tontos", "trenes", "cuadras", "quinas", "senas"};
+        int mejorCara = 1;
+        int mejorPuntajeCara = -1;
+
+        for (int cara = 1; cara <= 6; ++cara) {
+            int iguales = 0;
+            int opuestos = 0;
+            for (int d : dados) {
+                if (d == cara) iguales++;
+                else if (d == 7 - cara) opuestos++;
+            }
+            if (opuestos > 2) opuestos = 2; // Máx 2 vuelques en el 2do tiro
+
+            int puntaje = iguales * 10 + opuestos * 5;
+            if (bonoActivo && !m.yaAnotado(chicas[cara])) {
+                puntaje += 8;
+            }
+            if (puntaje > mejorPuntajeCara) {
+                mejorPuntajeCara = puntaje;
+                mejorCara = cara;
             }
         }
-        return puntajeVirtual;
+
+        int mejorIdx = -1;
+        int mejorScore = -9999;
+
+        for (size_t i = 0; i < opciones.size(); ++i) {
+            if (opciones[i].accion != "lanzar") continue;
+
+            bool seRelanza[5] = {false, false, false, false, false};
+            for (int idx : opciones[i].indiceDados) {
+                if (idx >= 0 && idx < 5) seRelanza[idx] = true;
+            }
+
+            int score = 0;
+            for (int d = 0; d < 5; ++d) {
+                bool sirve = (dados[d] == mejorCara || dados[d] == 7 - mejorCara);
+
+                if (sirve && !seRelanza[d]) score += 10;      // Conservar dado útil
+                else if (!sirve && seRelanza[d]) score += 8;  // Relanzar dado inútil
+                else if (sirve && seRelanza[d]) score -= 15;  // No botar dado útil
+            }
+
+            if (score > mejorScore) {
+                mejorScore = score;
+                mejorIdx = static_cast<int>(i);
+            }
+        }
+        return mejorIdx;
     }
-    int elegirMejorTachado(const std::vector<Actuacion>& actuaciones) const {
-        const std::vector<std::string> ordenSacrificio = {
+
+    // Si toca anotar 0 puntos, sacrifica primero las casillas que menos duelen
+    int elegirTachado(const std::vector<Actuacion>& opciones) const {
+        const std::vector<std::string> sacrificio = {
             "grande2", "balas", "tontos", "trenes", "escalera",
             "full", "cuadras", "quinas", "poker", "senas", "grande"
         };
-        for (const auto& cat : ordenSacrificio) {
-            for (size_t i = 0; i < actuaciones.size(); ++i) {
-                if (actuaciones[i].accion == "anotar" &&
-                    actuaciones[i].anotacion.puntos == 0 &&
-                    actuaciones[i].anotacion.juego.find(cat) != std::string::npos) {
+        for (const auto& cat : sacrificio) {
+            for (size_t i = 0; i < opciones.size(); ++i) {
+                if (opciones[i].accion == "anotar" &&
+                    opciones[i].anotacion.puntos == 0 &&
+                    limpiarNombre(opciones[i].anotacion.juego) == cat) {
                     return static_cast<int>(i);
                 }
             }
         }
         return -1;
-    }
-    int elegirMejorLanzamiento(const std::vector<Actuacion>& actuaciones,
-                               const std::vector<int>& dados,
-                               const Marcador& m,
-                               bool bonoActivo) const {
-        int conteo[7] = {0};
-        for (int d : dados) {
-            if (d >= 1 && d <= 6) conteo[d]++;
-        }
-        const std::string nombresChicas[7] = {"", "balas", "tontos", "trenes", "cuadras", "quinas", "senas"};
-        int mejorCara = -1;
-        int mejorScoreCara = -1;
-        for (int cara = 1; cara <= 6; ++cara) {
-            if (conteo[cara] == 0) continue;
-            int score = conteo[cara] * 10;
-            auto it = m.puntajes.find(nombresChicas[cara]);
-            bool chicaLibre = (it == m.puntajes.end() || it->second == -1);
-            if (chicaLibre && bonoActivo) {
-                score += 8;
-            }
-            int opuesta = 7 - cara;
-            score += conteo[opuesta] * 4;
-            if (score > mejorScoreCara) {
-                mejorScoreCara = score;
-                mejorCara = cara;
-            }
-        }
-        int mejorIndiceLanzar = -1;
-        int mejorPuntajeLanzar = -9999;
-        for (size_t i = 0; i < actuaciones.size(); ++i) {
-            if (actuaciones[i].accion != "lanzar") continue;
-            bool seRelanza[5] = {false};
-            for (int idx : actuaciones[i].indiceDados) {
-                if (idx >= 0 && idx < 5) seRelanza[idx] = true;
-            }
-            int score = 0;
-            for (int d = 0; d < 5; ++d) {
-                bool esUtil = (dados[d] == mejorCara) || (dados[d] == 7 - mejorCara && conteo[mejorCara] >= 2);
-                if (esUtil && !seRelanza[d]) {
-                    score += 15; 
-                } else if (!esUtil && seRelanza[d]) {
-                    score += 10; 
-                } else if (esUtil && seRelanza[d]) {
-                    score -= 20; 
-                }
-            }
-            if (score > mejorPuntajeLanzar) {
-                mejorPuntajeLanzar = score;
-                mejorIndiceLanzar = static_cast<int>(i);
-            }
-        }
-        return mejorIndiceLanzar;
     }
 
 public:
@@ -137,82 +152,75 @@ public:
               const std::map<std::string, Marcador>& marcadores,
               const Anotacion& /*resultadoPrevio*/) override {
 
+        // 1. Victoria instantánea por Dormida
         for (size_t i = 0; i < actuacionesPosibles.size(); ++i) {
             if (actuacionesPosibles[i].accion == "dormida") {
                 return static_cast<int>(i);
             }
         }
-        Marcador miMarcador;
-        if (marcadores.count(this->nombre)) {
-            miMarcador = marcadores.at(this->nombre);
-        }
-        bool bonoActivo = puedeGanarBonoChicas(miMarcador);
+
+        // 2. Tiro gratis si se habilita "Se Respeta"
         for (size_t i = 0; i < actuacionesPosibles.size(); ++i) {
             if (actuacionesPosibles[i].accion == "lanzar" && actuacionesPosibles[i].seRespeta) {
                 return static_cast<int>(i);
             }
         }
-        int mejorIdxAnotar = -1;
-        int mejorValorAnotar = -9999;
-        int puntosRealesMejorAnotar = -1;
-        int mejorIdxSobre = -1;
-        int mejorValorSobre = -9999;
+
+        const Marcador& miMarcador = marcadores.at(this->nombre);
+        bool bonoActivo = bonoChicasVivo(miMarcador);
+
+        // 3. Buscar la mejor opción de anotar, reservar ("sobre") o pasar ("nada")
+        int idxAnotar = -1, mejorValAnotar = -9999, ptsReales = -1;
+        int idxSobre = -1;
         int idxNada = -1;
-        bool puedeLanzar = false;
+        bool hayLanzar = false;
+
         for (size_t i = 0; i < actuacionesPosibles.size(); ++i) {
             const auto& act = actuacionesPosibles[i];
             if (act.accion == "anotar") {
-                int val = evaluarAnotacion(act.anotacion, miMarcador, bonoActivo);
-                if (val > mejorValorAnotar) {
-                    mejorValorAnotar = val;
-                    mejorIdxAnotar = static_cast<int>(i);
-                    puntosRealesMejorAnotar = act.anotacion.puntos;
+                int val = puntuarJugada(act.anotacion, bonoActivo);
+                if (val > mejorValAnotar) {
+                    mejorValAnotar = val;
+                    idxAnotar = static_cast<int>(i);
+                    ptsReales = act.anotacion.puntos;
                 }
             } else if (act.accion == "sobre") {
-                int val = evaluarAnotacion(act.anotacion, miMarcador, bonoActivo);
-                if (val > mejorValorSobre) {
-                    mejorValorSobre = val;
-                    mejorIdxSobre = static_cast<int>(i);
+                if (puntuarJugada(act.anotacion, bonoActivo) >= mejorValAnotar) {
+                    idxSobre = static_cast<int>(i);
                 }
             } else if (act.accion == "nada") {
                 idxNada = static_cast<int>(i);
             } else if (act.accion == "lanzar") {
-                puedeLanzar = true;
+                hayLanzar = true;
             }
-        }
-        if (mejorValorAnotar >= 25) {
-            if (mejorIdxSobre != -1 && puntosRealesMejorAnotar < 45) {
-                return mejorIdxSobre;
-            }
-            if (mejorIdxAnotar != -1) {
-                return mejorIdxAnotar;
-            }
-        }
-        if (puedeLanzar) {
-            int idxLanzar = elegirMejorLanzamiento(actuacionesPosibles, dados, miMarcador, bonoActivo);
-            if (idxLanzar != -1) {
-                return idxLanzar;
-            }
-        }
-        if (mejorIdxAnotar != -1 && mejorValorAnotar > 0) {
-            if (mejorIdxSobre != -1 && puntosRealesMejorAnotar < 45) {
-                return mejorIdxSobre;
-            }
-            return mejorIdxAnotar;
-        }
-        if (idxNada != -1) {
-            return idxNada;
-        }
-        int idxTachar = elegirMejorTachado(actuacionesPosibles);
-        if (idxTachar != -1) {
-            return idxTachar;
         }
 
-        if (mejorIdxAnotar != -1) {
-            return mejorIdxAnotar;
+        // 4. Si ya tenemos jugada valiosa (>= 25 pts virtuales), asegurarla
+        if (idxAnotar != -1 && mejorValAnotar >= 25) {
+            if (idxSobre != -1 && ptsReales < 45) return idxSobre; // Reservar en Intento 1
+            return idxAnotar;
         }
 
-        return static_cast<int>(actuacionesPosibles.size() - 1);
+        // 5. Si podemos relanzar (lanzamiento == 1), mejorar los dados
+        if (hayLanzar) {
+            int idxLanzar = elegirLanzamiento(actuacionesPosibles, dados, miMarcador, bonoActivo);
+            if (idxLanzar != -1) return idxLanzar;
+        }
+
+        // 6. Sin lanzamientos restantes: anotar/reservar cualquier jugada positiva que no dañe el bono
+        if (idxAnotar != -1 && mejorValAnotar > 0) {
+            if (idxSobre != -1 && ptsReales < 45) return idxSobre;
+            return idxAnotar;
+        }
+
+        // 7. En Intento 2, preferir "nada" antes que tachar
+        if (idxNada != -1) return idxNada;
+
+        // 8. Último recurso: tachar la casilla menos importante
+        int idxTachar = elegirTachado(actuacionesPosibles);
+        if (idxTachar != -1) return idxTachar;
+
+        return (idxAnotar != -1) ? idxAnotar : static_cast<int>(actuacionesPosibles.size() - 1);
     }
 };
 
