@@ -2,6 +2,7 @@
 #include "Tournament.h"
 #include <iostream>
 #include <memory>
+#include "mamarcel0.h"
 
 int main() {
   Tournament t;
@@ -11,7 +12,7 @@ int main() {
   t.addPlayer(
       []() { return std::make_shared<JugadorAleatorio>("Bot_Random_2"); });
   t.addPlayer(
-      []() { return std::make_shared<JugadorAleatorio>("Bot_Random_3"); });
+      []() { return std::make_shared<MAMARCEL0>("MAMARCEL0"); });
 
   std::cout << "Starting simulation with 3 Random Players (100 matches)..."
             << std::endl;
