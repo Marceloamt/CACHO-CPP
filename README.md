@@ -62,3 +62,4 @@ Luego abre [http://localhost:8080](http://localhost:8080) en tu navegador.
   - `Jugador::jugar(dados, actuacionesPosibles, marcadores, resultadoPrevio)`
   - `Anotacion { int puntos; std::string juego; }`
   - `Actuacion(indiceDados, anotacion, seRespeta, accion)`
+# CACHO-CPP
