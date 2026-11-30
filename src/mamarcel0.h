@@ -118,7 +118,7 @@ private:
 
             if (score > mejorScore) {
                 mejorScore = score;
-                mejorIdx = static_cast<int>(i);
+                mejorIdx = i;
             }
         }
         return mejorIdx;
@@ -135,7 +135,7 @@ private:
                 if (opciones[i].accion == "anotar" &&
                     opciones[i].anotacion.puntos == 0 &&
                     limpiarNombre(opciones[i].anotacion.juego) == cat) {
-                    return static_cast<int>(i);
+                    return i;
                 }
             }
         }
@@ -155,14 +155,14 @@ public:
         // 1. Victoria instantánea por Dormida
         for (size_t i = 0; i < actuacionesPosibles.size(); ++i) {
             if (actuacionesPosibles[i].accion == "dormida") {
-                return static_cast<int>(i);
+                return i;
             }
         }
 
         // 2. Tiro gratis si se habilita "Se Respeta"
         for (size_t i = 0; i < actuacionesPosibles.size(); ++i) {
             if (actuacionesPosibles[i].accion == "lanzar" && actuacionesPosibles[i].seRespeta) {
-                return static_cast<int>(i);
+                return i;
             }
         }
 
@@ -181,15 +181,15 @@ public:
                 int val = puntuarJugada(act.anotacion, bonoActivo);
                 if (val > mejorValAnotar) {
                     mejorValAnotar = val;
-                    idxAnotar = static_cast<int>(i);
+                    idxAnotar = i;
                     ptsReales = act.anotacion.puntos;
                 }
             } else if (act.accion == "sobre") {
                 if (puntuarJugada(act.anotacion, bonoActivo) >= mejorValAnotar) {
-                    idxSobre = static_cast<int>(i);
+                    idxSobre = i;
                 }
             } else if (act.accion == "nada") {
-                idxNada = static_cast<int>(i);
+                idxNada = i;
             } else if (act.accion == "lanzar") {
                 hayLanzar = true;
             }
@@ -220,7 +220,7 @@ public:
         int idxTachar = elegirTachado(actuacionesPosibles);
         if (idxTachar != -1) return idxTachar;
 
-        return (idxAnotar != -1) ? idxAnotar : static_cast<int>(actuacionesPosibles.size() - 1);
+        return (idxAnotar != -1) ? idxAnotar : (actuacionesPosibles.size() - 1);
     }
 };
 
