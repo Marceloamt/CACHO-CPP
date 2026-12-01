@@ -2,7 +2,7 @@ CXX = g++
 CXXFLAGS = -std=c++17 -Wall -Wextra -O2
 
 # Core headers
-HEADERS = Actuacion.h Anotador.h Jugador.h JugadorAleatorio.h JugadorHumano.h Marcador.h Tournament.h Jugador<Marcelo_Monsalve>.h
+HEADERS = Actuacion.h Anotador.h Jugador.h JugadorAleatorio.h JugadorHumano.h Marcador.h Tournament.h JugadorMarceloMonsalve.h
 
 all: cacho
 

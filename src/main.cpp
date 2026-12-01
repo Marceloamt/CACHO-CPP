@@ -2,7 +2,7 @@
 #include "Tournament.h"
 #include <iostream>
 #include <memory>
-#include "Jugador<Marcelo_Monsalve>.h"
+#include "JugadorMarceloMonsalve.h"
 
 int main() {
   Tournament t;
