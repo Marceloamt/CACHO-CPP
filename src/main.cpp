@@ -2,7 +2,7 @@
 #include "Tournament.h"
 #include <iostream>
 #include <memory>
-#include "mamarcel0.h"
+#include "Jugador<Marcelo_Monsalve>.h"
 
 int main() {
   Tournament t;
@@ -17,7 +17,7 @@ int main() {
   std::cout << "Starting simulation with 3 Random Players (100 matches)..."
             << std::endl;
 
-  t.run(1000);
+  t.run(100);
   t.displayResults();
 
   return 0;
