@@ -1,5 +1,5 @@
-#ifndef MAMARCEL0_H
-#define MAMARCEL0_H
+#ifndef MARCELOMONSALVE_H
+#define MARCELOMONSALVE_H
 
 #include <map>
 #include <string>
@@ -8,7 +8,7 @@
 #include "Jugador.h"
 #include "Marcador.h"
 
-class MAMARCEL0 : public Jugador {
+class MARCELOMONSALVE : public Jugador {
 private:
     std::string nombreEstudiante;
 
@@ -143,7 +143,7 @@ private:
     }
 
 public:
-    MAMARCEL0(std::string nom = "MAMARCEL0") : Jugador(nom) {
+    MARCELOMONSALVE(std::string nom = "MARCELOMONSALVE") : Jugador(nom) {
         nombreEstudiante = "Marcelo Monsalve";
     }
 
